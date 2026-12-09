@@ -165,6 +165,7 @@ pub fn run() {
             services::extension_host::start_extension_host,
             services::extension_host::stop_extension_host,
             services::extension_host::exthost_write,
+            services::extension_host::exthost_attach,
             services::extension_host::exthost_paths,
             services::extension_install::extension_quarantine_vsix,
             services::extension_install::extension_quarantine_commit,

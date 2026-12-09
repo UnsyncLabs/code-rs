@@ -352,7 +352,11 @@ export class ExtensionManagementService extends CommontExtensionManagementServic
 			if (this.extensionManagementServerService.localExtensionManagementServer) {
 				return this.extensionManagementServerService.localExtensionManagementServer.extensionManagementService.installFromLocation(location, this.userDataProfileService.currentProfile.extensionsResource);
 			}
-			throw new Error('Local extension management server is not found');
+			// code-rs: extension folders on disk are managed by the web extension management
+			// server (see `InstallExtensionTask`), and run in the Node extension host.
+			if (!isTauri() || !this.extensionManagementServerService.webExtensionManagementServer) {
+				throw new Error('Local extension management server is not found');
+			}
 		}
 		if (location.scheme === Schemas.vscodeRemote) {
 			if (this.extensionManagementServerService.remoteExtensionManagementServer) {

@@ -147,7 +147,7 @@ fn render_workbench(root: &Path) -> Result<String, (StatusCode, String)> {
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("{}: {e}", tpl_path.display())))?;
 
     let base = base_url();
-    let config = serde_json::json!({
+    let mut config = serde_json::json!({
         "productConfiguration": {
             "enableTelemetry": false,
             "nameShort": "code-rs",
@@ -169,6 +169,18 @@ fn render_workbench(root: &Path) -> Result<String, (StatusCode, String)> {
             },
         },
     });
+
+    // Release bundles carry the product version; from sources the web workbench would report
+    // its placeholder (1.104.0-dev) and refuse extensions that need a newer engine.
+    if dev {
+        if let Some(version) = std::fs::read_to_string(root.join("package.json"))
+            .ok()
+            .and_then(|p| serde_json::from_str::<serde_json::Value>(&p).ok())
+            .and_then(|p| p["version"].as_str().map(str::to_string))
+        {
+            config["productConfiguration"]["version"] = serde_json::Value::String(version);
+        }
+    }
 
     // Built-in extension list and dev CSS module list are computed once per
     // process (they only change when the app is rebuilt).
