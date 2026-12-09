@@ -195,6 +195,34 @@ jobs:
           test -f "$dmg"
           gh release upload "$TAG" "$dmg" --clobber -R "$GITHUB_REPOSITORY"
 
+  # Optional Copilot (Command Palette: "Install GitHub Copilot"): code-rs downloads this MIT
+  # source of extensions/copilot and builds it on the user's machine, so the release never
+  # redistributes Copilot's proprietary npm dependencies. Signed with the updater key, which
+  # the app checks before building.
+  copilot-source:
+    name: Copilot source package
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Archive, sign and upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          git archive --format=zip -o copilot-source.zip HEAD:extensions/copilot
+          npx -y @tauri-apps/cli@2 signer sign copilot-source.zip
+          gh release upload "$TAG" copilot-source.zip copilot-source.zip.sig --clobber -R "$GITHUB_REPOSITORY"
+
   arch:
     name: Arch Linux package
     needs: build

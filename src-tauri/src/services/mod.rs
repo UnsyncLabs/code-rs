@@ -12,6 +12,7 @@ pub mod assistant;
 pub mod guardian;
 pub mod extension_host;
 pub mod extension_audit;
+pub mod copilot_plugin;
 pub mod extension_install;
 pub mod fs;
 pub mod mcp;

@@ -585,6 +585,7 @@ dependencies = [
  "interprocess",
  "keyring",
  "log",
+ "minisign-verify",
  "notify",
  "notify-debouncer-full",
  "p256",
