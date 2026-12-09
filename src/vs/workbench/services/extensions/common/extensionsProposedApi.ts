@@ -16,6 +16,7 @@ import { IWorkbenchEnvironmentService } from '../../environment/common/environme
 import { Extensions, IExtensionFeatureMarkdownRenderer, IExtensionFeaturesRegistry, IRenderedData } from '../../extensionManagement/common/extensionFeatures.js';
 import { IMarkdownString, MarkdownString } from '../../../../base/common/htmlContent.js';
 import { Mutable } from '../../../../base/common/types.js';
+import { isTauri } from '../../../../platform/tauri/common/tauri.js';
 
 export class ExtensionsProposedApi {
 
@@ -104,6 +105,13 @@ export class ExtensionsProposedApi {
 		if (this._envEnablesProposedApiForAll || this._envEnabledExtensions.has(key)) {
 			// proposed API usage is not restricted and allowed just like the extension
 			// has declared it
+			return;
+		}
+
+		if (isTauri() && key === ExtensionIdentifier.toKey('GitHub.copilot-chat')) {
+			// code-rs: the optional Copilot is built from the extension source of this release
+			// (codeRs.copilot.install), so the proposals it declares are the ones this
+			// workbench has. VS Code allows them through product.json instead.
 			return;
 		}
 

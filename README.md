@@ -24,7 +24,7 @@ what is underneath is not.
 | Telemetry | On by default | **Off by default.** The code is intact, not removed: turn it on in Settings (`telemetry.telemetryLevel`) if you want to |
 | Extension marketplace | Microsoft Marketplace | **[Open VSX](https://open-vsx.org)** (installs `.vsix` packages to disk through Rust) |
 | Long-line wrapping (`wrappingStrategy: advanced`) | Hidden DOM + `getClientRects()` | **[Pretext](https://github.com/chenglou/pretext)**: canvas-measured, cached, pure arithmetic ([benchmark](#pretext-line-wrapping-benchmark)) |
-| Copilot | Built in | **Not shipped** (proprietary; ~1 GB of the build) |
+| Copilot | Built in | **Optional, not shipped**: built on your computer only if you ask for it ([how](#github-copilot-optional)) |
 | Updates | Microsoft update service | Signed GitHub releases. A **one-time** prompt on first launch lets you turn them off (not recommended); *Settings → Updates* has a check-and-install button |
 
 Other improvements made along the way:
@@ -59,6 +59,28 @@ Other improvements made along the way:
 
   Panel: `Ctrl+Alt+Shift+M`. Design notes:
   [docs/rust-rewrite/MCP_DESIGN.md](docs/rust-rewrite/MCP_DESIGN.md).
+
+## GitHub Copilot (optional)
+
+code-rs does not include Copilot. The extension's source is MIT and lives in this repository
+(`extensions/copilot`), but its runtime dependencies (`@github/copilot`, `@vscode/copilot-api`)
+are proprietary, so the installers never contain them. If you want Copilot, code-rs builds it on
+your computer:
+
+1. Install [Node.js](https://nodejs.org) 22.14 or newer (with npm).
+2. Run **code-rs: Install GitHub Copilot (Optional)…** from the Command Palette (also linked
+   from *Settings → GitHub Copilot (Optional)*).
+3. code-rs downloads `copilot-source.zip` from the release of your version, checks its signature
+   with the update key, installs the dependencies from npm, builds the extension and installs
+   it like any other extension. It takes a few minutes and about 1.5 GB of temporary disk space,
+   deleted afterwards; the installed extension is about 160 MB.
+4. Sign in with GitHub from the chat. Copilot needs a GitHub account with Copilot access, and
+   its use is under GitHub's terms.
+
+To remove it, uninstall *GitHub Copilot Chat* from the Extensions view. After a code-rs update,
+code-rs offers to rebuild it for the new version (Copilot uses proposed APIs, which change between
+versions). If Node.js is not found (desktop launchers may not see your shell's `PATH`), set
+`codeRs.copilot.nodePath`. The build log is `copilot-build.log` in the app's log folder.
 
 ## Pretext line-wrapping benchmark
 
@@ -108,6 +130,7 @@ C++ build tools; on Linux `libwebkit2gtk-4.1-dev` and friends (see
 
 ```bash
 npx pnpm@12.16.0 install
+cp node_modules/@vscode/codicons/dist/codicon.ttf src/vs/base/browser/ui/codicons/codicon/  # icon font (not in git)
 node build/next/index.ts transpile                            # workbench -> out/
 npx pnpm@12.16.0 run gulp compile-extensions compile-extension-media
 cd src-tauri && cargo tauri dev -- -- /path/to/folder         # run from source

@@ -26,6 +26,7 @@ import { TauriWindowControlsContribution } from './tauriWindowControls.js';
 import './tauriAssistant.js';
 import { TauriChatModelsContribution } from './tauriChatModels.js';
 import { TauriExternalAgentsContribution } from './tauriExternalAgents.js';
+import { TauriCopilotContribution } from './tauriCopilot.js';
 
 /**
  * Wires the native Rust/Tauri services into the web workbench when it is hosted
@@ -88,3 +89,4 @@ registerWorkbenchContribution2(TauriWindowControlsContribution.ID, TauriWindowCo
 registerWorkbenchContribution2(TauriChatAgentContribution.ID, TauriChatAgentContribution, WorkbenchPhase.AfterRestored);
 registerWorkbenchContribution2(TauriChatModelsContribution.ID, TauriChatModelsContribution, WorkbenchPhase.AfterRestored);
 registerWorkbenchContribution2(TauriExternalAgentsContribution.ID, TauriExternalAgentsContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(TauriCopilotContribution.ID, TauriCopilotContribution, WorkbenchPhase.Eventually);
