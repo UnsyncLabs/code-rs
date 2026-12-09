@@ -16,7 +16,6 @@ import { areSameExtensions } from '../../../../platform/extensionManagement/comm
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
 import { IOpenerService } from '../../../../platform/opener/common/opener.js';
-import { IProductService } from '../../../../platform/product/common/productService.js';
 import { IProgressService, ProgressLocation } from '../../../../platform/progress/common/progress.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
@@ -39,6 +38,11 @@ const NODE_PATH_SETTING = 'codeRs.copilot.nodePath';
 /** code-rs version the installed Copilot was built for; set only by this installer. */
 const BUILT_FOR_KEY = 'codeRs.copilot.builtFor';
 const COPILOT_ID = 'GitHub.copilot-chat';
+
+/** The code-rs version (not the VS Code version of the workbench): the Copilot source is per release. */
+async function appVersion(): Promise<string> {
+	return (await tauriInvoke<{ currentVersion: string }>('updater_info')).currentVersion;
+}
 
 interface ICopilotProgress {
 	readonly step: 'download' | 'install' | 'build' | 'package' | 'extract';
@@ -87,7 +91,6 @@ async function installCopilot(accessor: ServicesAccessor): Promise<void> {
 	const configurationService = accessor.get(IConfigurationService);
 	const extensionManagementService = accessor.get(IWorkbenchExtensionManagementService);
 	const storageService = accessor.get(IStorageService);
-	const productService = accessor.get(IProductService);
 	const commandService = accessor.get(ICommandService);
 	const openerService = accessor.get(IOpenerService);
 
@@ -114,11 +117,12 @@ async function installCopilot(accessor: ServicesAccessor): Promise<void> {
 		return;
 	}
 
+	const version = await appVersion();
 	const installed = (await extensionManagementService.getInstalled()).find(e => areSameExtensions(e.identifier, { id: COPILOT_ID }));
 	const { confirmed } = await dialogService.confirm({
 		type: Severity.Info,
 		message: installed
-			? localize('codeRsCopilotRebuildQuestion', "Rebuild GitHub Copilot for code-rs {0}?", productService.version)
+			? localize('codeRsCopilotRebuildQuestion', "Rebuild GitHub Copilot for code-rs {0}?", version)
 			: localize('codeRsCopilotInstallQuestion', "Install GitHub Copilot?"),
 		detail: localize('codeRsCopilotInstallDetail', "code-rs downloads the open-source Copilot extension of this release and builds it on this computer with Node.js {0} ({1}). Its dependencies, some of them proprietary GitHub packages, are downloaded from npm under their own licenses.\n\nIt takes a few minutes and about 1.5 GB of temporary disk space. Using Copilot needs a GitHub account with Copilot access, under GitHub's terms.", node.version, node.node),
 		primaryButton: installed ? localize('codeRsCopilotRebuild', "Rebuild") : localize('codeRsCopilotInstall', "Install"),
@@ -160,7 +164,7 @@ async function installCopilot(accessor: ServicesAccessor): Promise<void> {
 		notificationService.error(localize('codeRsCopilotFailed', "Could not install GitHub Copilot: {0}", String(error)));
 		return;
 	}
-	storageService.store(BUILT_FOR_KEY, productService.version, StorageScope.APPLICATION, StorageTarget.MACHINE);
+	storageService.store(BUILT_FOR_KEY, version, StorageScope.APPLICATION, StorageTarget.MACHINE);
 	notificationService.prompt(Severity.Info, localize('codeRsCopilotInstalled', "GitHub Copilot {0} is installed. Sign in with GitHub from the chat to use it.", result.version), [
 		{ label: localize('codeRsCopilotOpenChat', "Open Chat"), run: () => commandService.executeCommand('workbench.action.chat.open') },
 	]);
@@ -176,22 +180,24 @@ export class TauriCopilotContribution extends Disposable implements IWorkbenchCo
 
 	constructor(
 		@IStorageService storageService: IStorageService,
-		@IProductService productService: IProductService,
 		@IWorkbenchExtensionManagementService extensionManagementService: IWorkbenchExtensionManagementService,
 		@INotificationService notificationService: INotificationService,
 		@ICommandService commandService: ICommandService,
 	) {
 		super();
 		const builtFor = storageService.get(BUILT_FOR_KEY, StorageScope.APPLICATION);
-		if (!isTauri() || !builtFor || builtFor === productService.version) {
+		if (!isTauri() || !builtFor) {
 			return;
 		}
-		extensionManagementService.getInstalled().then(installed => {
+		Promise.all([appVersion(), extensionManagementService.getInstalled()]).then(([version, installed]) => {
+			if (builtFor === version) {
+				return;
+			}
 			if (!installed.some(e => areSameExtensions(e.identifier, { id: COPILOT_ID }))) {
 				storageService.remove(BUILT_FOR_KEY, StorageScope.APPLICATION);
 				return;
 			}
-			notificationService.prompt(Severity.Info, localize('codeRsCopilotOutdated', "GitHub Copilot was built for code-rs {0}. Rebuild it for {1} so that it keeps working.", builtFor, productService.version), [
+			notificationService.prompt(Severity.Info, localize('codeRsCopilotOutdated', "GitHub Copilot was built for code-rs {0}. Rebuild it for {1} so that it keeps working.", builtFor, version), [
 				{ label: localize('codeRsCopilotRebuildNow', "Rebuild"), run: () => commandService.executeCommand(INSTALL_COMMAND) },
 			]);
 		});

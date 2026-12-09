@@ -130,6 +130,7 @@ C++ build tools; on Linux `libwebkit2gtk-4.1-dev` and friends (see
 
 ```bash
 npx pnpm@12.16.0 install
+cp node_modules/@vscode/codicons/dist/codicon.ttf src/vs/base/browser/ui/codicons/codicon/  # icon font (not in git)
 node build/next/index.ts transpile                            # workbench -> out/
 npx pnpm@12.16.0 run gulp compile-extensions compile-extension-media
 cd src-tauri && cargo tauri dev -- -- /path/to/folder         # run from source
