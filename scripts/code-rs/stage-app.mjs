@@ -100,7 +100,7 @@ function resolvePackageDir(name, fromDir) {
 // Runtime dependencies of features code-rs does not ship (Copilot / local AI
 // agents, browser automation). They are loaded lazily, so leaving them out only
 // disables those features.
-const excludedPackages = [/^@github\/copilot-sdk/, /^foundry-local-sdk$/, /^playwright-core$/];
+const excludedPackages = [/^@github\/copilot-sdk/, /^@microsoft\/copilot-sdk/, /^foundry-local-sdk$/, /^playwright-core$/];
 function copyPackage(name, fromDir, optional) {
 	if (excludedPackages.some(re => re.test(name))) {
 		return;
