@@ -77,6 +77,7 @@ Commands (webview → Rust):
 |---|---|---|---|
 | `start_extension_host` | `{ options: ExtensionHostOptions }` | `u64` host id | spawn node + bind pipe + start relay |
 | `exthost_write` | `{ id, bytes }` (`bytes` = base64) | `()` | forward bytes to the host socket |
+| `exthost_attach` | `{ id }` | `()` | start emitting `exthost://data/{id}`: called once the webview listens and its `PersistentProtocol` exists, so Node's first messages (Resume, Ready) are not lost |
 | `stop_extension_host` | `{ id }` | `()` | graceful kill (closes socket, kills child) |
 
 `ExtensionHostOptions` (camelCase over the wire):

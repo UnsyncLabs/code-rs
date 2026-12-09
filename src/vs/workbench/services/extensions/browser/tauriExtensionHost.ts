@@ -16,6 +16,7 @@
 //
 //   * command `start_extension_host(options)` -> opaque numeric host id
 //   * command `exthost_write(id, bytesBase64)`  (webview -> node)
+//   * command `exthost_attach(id)`  start relaying node's output (once the webview listens)
 //   * command `stop_extension_host(id)`
 //   * event   `exthost://data/{id}`     base64 bytes  (node -> webview)
 //   * event   `exthost://started/{id}`  `{ id, pid }`
@@ -54,7 +55,6 @@ import { ILogService, ILoggerService } from '../../../../platform/log/common/log
 import { IProductService } from '../../../../platform/product/common/productService.js';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.js';
 import { isLoggingOnly } from '../../../../platform/telemetry/common/telemetryUtils.js';
-import { IUserDataProfilesService } from '../../../../platform/userDataProfile/common/userDataProfile.js';
 import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
 import { IBrowserWorkbenchEnvironmentService } from '../../environment/browser/environmentService.js';
 import { IDefaultLogLevelsService } from '../../log/common/defaultLogLevels.js';
@@ -257,7 +257,6 @@ export class TauriExtensionHost extends Disposable implements IExtensionHost {
 		@ILogService private readonly _logService: ILogService,
 		@ILoggerService private readonly _loggerService: ILoggerService,
 		@IBrowserWorkbenchEnvironmentService private readonly _environmentService: IBrowserWorkbenchEnvironmentService,
-		@IUserDataProfilesService private readonly _userDataProfilesService: IUserDataProfilesService,
 		@IProductService private readonly _productService: IProductService,
 		@IDefaultLogLevelsService private readonly _defaultLogLevelsService: IDefaultLogLevelsService,
 	) {
@@ -294,11 +293,9 @@ export class TauriExtensionHost extends Disposable implements IExtensionHost {
 	private async _start(): Promise<IMessagePassingProtocol> {
 		const tauri = getTauri();
 
-		// 1) Create the relay socket and subscribe to its events *before* asking
-		//    the Rust side to spawn Node, so no bytes are missed.
-		//    We don't yet know the id, so we start the host first to get it, but
-		//    the Rust side only accepts the pipe connection asynchronously and
-		//    emits data afterwards — so subscribing right after start is safe.
+		// 1) Start the host and subscribe to its events. The Rust side relays Node's
+		//    output only after `exthost_attach` (below), so no bytes are missed even
+		//    when Node connects before the subscriptions and the protocol exist.
 		const hostId = await tauri.invoke<number>('start_extension_host', {
 			options: {
 				nodePath: this._options.nodePath,
@@ -328,6 +325,11 @@ export class TauriExtensionHost extends Disposable implements IExtensionHost {
 		const protocol = new PersistentProtocol({ socket });
 		protocol.sendResume();
 		this._protocol = protocol;
+
+		// Only now let the Rust side relay Node's output: Node sends Resume and Ready as soon
+		// as it connects, and the protocol (which buffers messages until the handshake below
+		// listens) has to exist to receive them.
+		await tauri.invoke('exthost_attach', { id: hostId });
 
 		// 3) Handshake: wait for Ready, send init data, wait for Initialized.
 		await this._performHandshake(protocol);
@@ -370,7 +372,7 @@ export class TauriExtensionHost extends Disposable implements IExtensionHost {
 	private async _createInitData(): Promise<IExtensionHostInitData> {
 		const initData = await this._initDataProvider.getInitData();
 		this.extensions = initData.extensions;
-		const paths = await getTauri().invoke<{ appRoot: string; logsDir: string }>('exthost_paths');
+		const paths = await getTauri().invoke<{ appRoot: string; logsDir: string; globalStorageDir: string; workspaceStorageDir: string }>('exthost_paths');
 		const appRoot = URI.file(paths.appRoot);
 		const workspace = this._contextService.getWorkspace();
 
@@ -378,10 +380,11 @@ export class TauriExtensionHost extends Disposable implements IExtensionHost {
 		// a real app root, a file-system logs location and file:// extension locations.
 		const snapshot = this.extensions.toSnapshot();
 		const toNodeLocation = (location: URI): URI => {
-			// Built-in extensions are served to the UI as vscode-app URLs
-			// (http://vscode-app.localhost/static/<path> on Windows); Node needs files.
+			// Built-in extensions are served to the UI as vscode-app URLs: vscode-app://localhost/static/<path>
+			// on Linux and macOS, http://vscode-app.localhost/static/<path> on Windows. Node needs files.
 			const staticPrefix = '/static/';
-			if ((location.scheme === 'http' || location.scheme === 'https' || location.scheme === 'vscode-app') && location.authority.startsWith('vscode-app') && location.path.startsWith(staticPrefix)) {
+			const isAppUrl = location.scheme === 'vscode-app' || ((location.scheme === 'http' || location.scheme === 'https') && location.authority.startsWith('vscode-app'));
+			if (isAppUrl && location.path.startsWith(staticPrefix)) {
 				return URI.joinPath(appRoot, location.path.substring(staticPrefix.length));
 			}
 			return location;
@@ -405,8 +408,9 @@ export class TauriExtensionHost extends Disposable implements IExtensionHost {
 				isPortable: false,
 				extensionDevelopmentLocationURI: this._environmentService.extensionDevelopmentLocationURI,
 				extensionTestsLocationURI: this._environmentService.extensionTestsLocationURI,
-				globalStorageHome: this._userDataProfilesService.defaultProfile.globalStorageHome,
-				workspaceStorageHome: this._environmentService.workspaceStorageHome,
+				// Real folders: Node extensions read and write their storage through `fsPath`.
+				globalStorageHome: URI.file(paths.globalStorageDir),
+				workspaceStorageHome: URI.file(paths.workspaceStorageDir),
 				extensionLogLevel: this._defaultLogLevelsService.defaultLogLevels.extensions,
 				isSessionsWindow: this._environmentService.isSessionsWindow
 			},

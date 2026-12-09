@@ -131,7 +131,7 @@ pub async fn extension_uninstall_folder<R: Runtime>(app: AppHandle<R>, path: Str
     std::fs::remove_dir_all(canonical).map_err(|e| e.to_string())
 }
 
-fn extensions_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+pub(super) fn extensions_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
@@ -160,7 +160,7 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
 }
 
 /// Extracts the `extension/` folder of a VSIX (a zip) into `dest`.
-fn extract_extension_folder(bytes: &[u8], dest: &Path) -> Result<(), String> {
+pub(super) fn extract_extension_folder(bytes: &[u8], dest: &Path) -> Result<(), String> {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("invalid VSIX: {e}"))?;
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
     let mut found_manifest = false;

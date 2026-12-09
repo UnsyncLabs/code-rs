@@ -108,6 +108,8 @@ pub struct ExitPayload {
 enum HostControl {
     /// Forward these raw bytes (webview -> Node socket).
     Write(Vec<u8>),
+    /// The webview listens to `exthost://data/{id}` now: start relaying Node's output.
+    Attach,
     /// Kill the child process and tear everything down.
     Kill,
 }
@@ -431,6 +433,17 @@ pub async fn exthost_write(
         .map_err(|_| format!("extension host {id} is gone"))
 }
 
+/// Called by the webview once it listens to `exthost://data/{id}`. Until then Node's output
+/// stays in the socket buffer: Node connects within a fraction of a second, and its first
+/// message (`Ready`) was lost when the webview subscribed later, so the workbench waited
+/// 60 s and started without extensions.
+#[tauri::command]
+pub async fn exthost_attach(state: State<'_, ExtensionHostState>, id: u64) -> Result<(), String> {
+    let hosts = state.hosts.lock().await;
+    let handle = hosts.get(&id).ok_or_else(|| format!("unknown extension host {id}"))?;
+    handle.control.send(HostControl::Attach).map_err(|_| format!("extension host {id} is gone"))
+}
+
 /// Stop a previously started extension host (graceful: close the socket write
 /// side and kill the child; the supervisor emits the final `exit` event).
 #[tauri::command]
@@ -481,10 +494,15 @@ async fn run_host<R: Runtime>(
         // generic tokio splitter, which works because `Stream: AsyncRead +
         // AsyncWrite`.
         let (mut reader, mut writer) = tokio::io::split(stream);
+        let (attach_tx, attach_rx) = tokio::sync::oneshot::channel::<()>();
+        let mut attach_tx = Some(attach_tx);
 
-        // socket -> webview
+        // socket -> webview, once the webview listens (`exthost_attach`)
         let app_read = app.clone();
         let read_task = async move {
+            if attach_rx.await.is_err() {
+                return;
+            }
             let mut buf = vec![0u8; 64 * 1024];
             loop {
                 match reader.read(&mut buf).await {
@@ -513,6 +531,11 @@ async fn run_host<R: Runtime>(
                         }
                         if writer.flush().await.is_err() {
                             break;
+                        }
+                    }
+                    HostControl::Attach => {
+                        if let Some(tx) = attach_tx.take() {
+                            let _ = tx.send(());
                         }
                     }
                     HostControl::Kill => break,
@@ -607,6 +630,10 @@ pub struct ExtensionHostPaths {
     pub app_root: String,
     /// Directory for extension host logs.
     pub logs_dir: String,
+    /// Real folders for `ExtensionContext.globalStorageUri` / `storageUri`. The workbench's own
+    /// storage homes are `vscode-userdata:` URIs, and Node extensions write to their `fsPath`.
+    pub global_storage_dir: String,
+    pub workspace_storage_dir: String,
 }
 
 #[tauri::command]
@@ -618,8 +645,15 @@ pub fn exthost_paths<R: Runtime>(app: AppHandle<R>) -> Result<ExtensionHostPaths
         .map_err(|e| e.to_string())?
         .join("exthost");
     std::fs::create_dir_all(&logs_dir).map_err(|e| e.to_string())?;
+    let storage = app.path().app_data_dir().map_err(|e| e.to_string())?.join("extension-storage");
+    let (global_storage, workspace_storage) = (storage.join("global"), storage.join("workspace"));
+    for dir in [&global_storage, &workspace_storage] {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     Ok(ExtensionHostPaths {
         app_root: app_root.to_string_lossy().into_owned(),
         logs_dir: logs_dir.to_string_lossy().into_owned(),
+        global_storage_dir: global_storage.to_string_lossy().into_owned(),
+        workspace_storage_dir: workspace_storage.to_string_lossy().into_owned(),
     })
 }
