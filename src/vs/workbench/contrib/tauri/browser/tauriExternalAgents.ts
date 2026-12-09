@@ -22,7 +22,7 @@ import { IWorkspaceContextService } from '../../../../platform/workspace/common/
 import { IWorkbenchContribution } from '../../../common/contributions.js';
 import { nullExtensionDescription } from '../../../services/extensions/common/extensions.js';
 import { IChatAgentHistoryEntry, IChatAgentRequest, IChatAgentResult } from '../../chat/common/participants/chatAgents.js';
-import { ChatMultiDiffData, IChatProgress, IMultiDiffResource } from '../../chat/common/chatService/chatService.js';
+import { IChatMultiDiffData, IChatProgress, IMultiDiffResource } from '../../chat/common/chatService/chatService.js';
 import { ConfigurationScope, Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
@@ -382,10 +382,14 @@ export class ExternalAgentRouter extends Disposable {
 			});
 		}
 		if (resources.length) {
-			progress([new ChatMultiDiffData({
-				multiDiffData: { title: localize('codeRsAgentChanges', "Changes by {0}", label), resources },
+			const multiDiffData = { title: localize('codeRsAgentChanges', "Changes by {0}", label), resources };
+			const changes: IChatMultiDiffData = {
+				kind: 'multiDiffData',
+				multiDiffData,
 				readOnly: true,
-			})]);
+				toJSON: () => ({ kind: 'multiDiffData', multiDiffData, readOnly: true }),
+			};
+			progress([changes]);
 		}
 	}
 
