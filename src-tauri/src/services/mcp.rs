@@ -149,7 +149,7 @@ fn mcp_dir_for_identifier() -> Option<PathBuf> {
 }
 
 /// Bundle identifier (tauri.conf.json `identifier`).
-const IDENTIFIER: &str = "dev.coders.workbench";
+const IDENTIFIER: &str = "dev.coders.workbench.gtk4";
 
 /// Enables or disables the server (driven by the `codeRs.mcp.enabled` setting).
 #[tauri::command]

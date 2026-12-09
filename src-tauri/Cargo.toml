@@ -12,15 +12,16 @@ name = "code_rs_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "=2.5.3", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
-tauri-plugin-shell = "2"
-tauri-plugin-dialog = "2"
-tauri-plugin-updater = "2"
-tauri-plugin-opener = "2"
-tauri-plugin-window-state = "2"
+tauri = { version = "=2.9.5", features = [] }
+tauri-plugin-shell = "=2.3.4"
+# GTK 3 and GTK 4 cannot share a process: file and message dialogs go through xdg-desktop-portal.
+tauri-plugin-dialog = { version = "=2.6.0", default-features = false, features = ["xdg-portal"] }
+tauri-plugin-updater = "=2.9.0"
+tauri-plugin-opener = "=2.5.3"
+tauri-plugin-window-state = "=2.4.1"
 tiny_http = "0.12"
 getrandom = "0.3"
 dirs = "6"
@@ -96,3 +97,20 @@ strip = true
 # This feature is used for production builds or when a dev server is not
 # specified, DO NOT REMOVE!!
 custom-protocol = ["tauri/custom-protocol"]
+
+# Experimental, unofficial: Linux on GTK 4 and WebKitGTK 6.0. See GTK4.md.
+# tauri-apps/tauri#14684 with the GTK 4 ports of tao, wry, muda and tray-icon.
+# That branch is Tauri 2.9.5, so the plugins stay on their last releases that accept it.
+[patch.crates-io]
+tauri = { git = "https://github.com/rmakestrash-jpg/tauri", rev = "402ebddca9c2" }
+tauri-build = { git = "https://github.com/rmakestrash-jpg/tauri", rev = "402ebddca9c2" }
+tauri-codegen = { git = "https://github.com/rmakestrash-jpg/tauri", rev = "402ebddca9c2" }
+tauri-macros = { git = "https://github.com/rmakestrash-jpg/tauri", rev = "402ebddca9c2" }
+tauri-plugin = { git = "https://github.com/rmakestrash-jpg/tauri", rev = "402ebddca9c2" }
+tauri-runtime = { git = "https://github.com/rmakestrash-jpg/tauri", rev = "402ebddca9c2" }
+tauri-runtime-wry = { git = "https://github.com/rmakestrash-jpg/tauri", rev = "402ebddca9c2" }
+tauri-utils = { git = "https://github.com/rmakestrash-jpg/tauri", rev = "402ebddca9c2" }
+tao = { git = "https://github.com/rmakestrash-jpg/tao.git", rev = "dfa8a322eef7" }
+wry = { git = "https://github.com/rmakestrash-jpg/wry.git", rev = "7222c92af3c9" }
+muda = { git = "https://github.com/rmakestrash-jpg/muda.git", rev = "350b9bda3eab" }
+tray-icon = { git = "https://github.com/rmakestrash-jpg/tray-icon.git", rev = "1d014fd17cee" }

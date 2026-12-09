@@ -32,7 +32,9 @@ pub struct AvailableUpdate {
 fn install_kind() -> &'static str {
     if cfg!(debug_assertions) {
         "dev"
-    } else if cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_none() {
+    } else if cfg!(target_os = "linux") {
+        // Experimental GTK 4 build: the release updates are the official GTK 3 build, so
+        // never install them over this one; "package-manager" opens the releases page.
         "package-manager"
     } else {
         "installer"
